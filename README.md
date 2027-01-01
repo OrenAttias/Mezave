@@ -25,6 +25,7 @@ node tests/usage.js
 node tests/meal.js
 node tests/stats.js
 node tests/links.js
+node tests/shopping.js
 ```
 
 They print values to compare by eye; a line starting with `ERR` is an error in the page. `usage.js` prints one known `ERR` about `dic.onPartial`, caused by its fake data.

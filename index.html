@@ -48,13 +48,14 @@ label input,label select,textarea{display:block;width:100%;margin-top:4px}
 .pv{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pv select{grid-column:1/-1}.pv>small{grid-column:1/-1}.pv>small:empty{display:none}
 p{margin:8px 0}.seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.seg button{flex:1 1 auto;font-weight:600}.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:transparent}table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:10px 0 10px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mut);font-weight:600}td small{display:block;color:var(--mut)}td:first-child{font-weight:600;width:42%}.hint{color:var(--mut)}h3{margin:18px 0 0;font-size:18px}.pv small{color:var(--mut);font-weight:400}#rs{font-weight:700}#rs:empty{display:none}
+#wf{margin-top:18px}#wf h2{border:0;padding:0 0 10px}.wr{display:flex;gap:8px}#w-name{flex:1}#w-n{width:76px}#w-sug{margin-top:8px}#w-sug:empty,#w-pl[hidden]{display:none}#w-sug button{flex:0 1 auto;text-align:start}.off{width:44px;padding:0;font-size:22px;line-height:1}
 #toast{position:fixed;inset-inline:16px;bottom:18px;margin:auto;max-width:460px;background:var(--btn);color:var(--btnink);border-radius:12px;padding:8px 16px;display:flex;align-items:center;gap:12px;min-height:56px}
 #toast[hidden]{display:none}#toast span{flex:1}#toast button{background:none;border-color:currentColor}
 </style></head><body>
 <header><div class="in"><h1>המלאי של הבית</h1>
 <div class="bar"><input id="q" type="search" placeholder="חיפוש מוצר" aria-label="חיפוש מוצר"><button id="eat" class="main" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg> מה אכלתי</button><button id="buy">הוספת קנייה</button><button id="add">מוצר חדש</button></div>
 <nav id="tabs" aria-label="סינון"></nav></div></header>
-<main class="in"><div id="msg" role="status">טוען את המלאי...</div><div id="list"></div><div id="stats" hidden><div class="seg" id="per" role="group" aria-label="תקופה"></div><div id="sb"></div></div></main>
+<main class="in"><div id="msg" role="status">טוען את המלאי...</div><form id="wf" hidden><h2>מה צריך לקנות?</h2><div class="wr"><input id="w-name" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="שם המוצר" aria-label="מוצר שצריך לקנות"><input id="w-n" type="number" min="1" step="any" inputmode="decimal" placeholder="כמה" aria-label="כמה לקנות (רשות)"><button class="main">הוספה</button></div><div id="w-sug" class="seg" role="group" aria-label="מוצרים דומים במלאי"></div><label id="w-pl" hidden>מוצר חדש. איפה הוא יישמר אחרי הקנייה?<select id="w-place"></select></label></form><div id="list"></div><div id="stats" hidden><div class="seg" id="per" role="group" aria-label="תקופה"></div><div id="sb"></div></div></main>
 <div id="toast" role="status" hidden><span></span><button>ביטול</button></div>
 <dialog id="ed" aria-labelledby="edt"><form id="edf"><h2 id="edt"></h2>
 <label>שם<input id="f-name" required maxlength="80"></label>
@@ -83,11 +84,13 @@ const docs={},pend={},busy={},timers={},els=new Map();
 let col=null,ready=false,ro=false,tab='all',sig='',edId=null,undo=null,tt,plan=[];
 const h=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const opts=(s,o)=>s.replaceChildren(...o.map(([v,t])=>h('option',{value:v,textContent:t})));
-opts($('f-place'),Object.entries(PL));opts($('f-lvl'),[['','לא צוין'],...LV.map((t,i)=>[i,t]).reverse()]);
+opts($('f-place'),Object.entries(PL));opts($('w-place'),Object.entries(PL));opts($('f-lvl'),[['','לא צוין'],...LV.map((t,i)=>[i,t]).reverse()]);
 const view=id=>({...docs[id],...pend[id]}),all=()=>Object.keys(docs).map(id=>({id,...view(id)}));
 const num=v=>typeof v==='number'&&isFinite(v)?v:null;
 const spare=x=>Math.max(0,num(x.spare)??0);
 const low=x=>num(x.qty)!==null&&(x.mode==='level'?!spare(x)&&x.qty<=1:x.qty<=(num(x.min)??0));
+// want: on the shopping list by request (0 = no amount given). fresh: asked for, never in the house yet, so only the shopping list shows it.
+const wanted=x=>num(x.want)!==null,isNew=x=>!!x.fresh&&x.qty===0&&!spare(x),HAVE={want:null,fresh:false};
 const norm=s=>String(s??'').replace(/["'׳״.,]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 const r2=n=>Math.round(n*100)/100;
 function toast(m,u){undo=u||null;$('toast').firstChild.textContent=m;$('toast').lastChild.hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,7000)}
@@ -118,7 +121,7 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const okDay=d=>isD(d)&&d<=today()?d:today(),gap=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5),dm=d=>+d.slice(8)+'/'+ +d.slice(5,7)+(d.slice(0,4)===today().slice(0,4)?'':'/'+d.slice(2,4));
 const amt=x=>x.mode==='level'?num(x.qty)===null?null:r4(x.qty/4+spare(x)):num(x.qty);
 const lotsOf=x=>(Array.isArray(x.lots)?x.lots:[]).filter(l=>l&&num(l.n)>0).map(l=>({d:isD(l.d)?l.d:null,n:l.n}));
-const snap=x=>({qty:num(x.qty),total:num(x.total),spare:num(x.spare),lots:lotsOf(x)});
+const snap=x=>({qty:num(x.qty),total:num(x.total),spare:num(x.spare),lots:lotsOf(x),want:num(x.want),fresh:!!x.fresh});
 function shift(x,p,k,day){const y={...x,...p},a=amt(x),b=amt(y),ev=[],L=lotsOf(x),sum=()=>L.reduce((s,l)=>s+l.n,0);
  const eat=n=>{const o=[];while(n>1e-6&&L.length){const t=Math.min(n,L[0].n);L[0].n=r4(L[0].n-t);n=r4(n-t);if(L[0].n<=E)o.push(L.shift())}return o};
  const put=n=>{const l=L.find(l=>l.d===day);l?l.n=r4(l.n+n):L.push({d:day,n});L.sort((a,b)=>(a.d||'').localeCompare(b.d||''));ev.push({k:'in',n})};
@@ -140,7 +143,7 @@ const back=ms=>{for(const m of [...ms].reverse()){if(docs[m.id])patch(m.id,m.old
 function change(id,p,k='fix',day=today()){if(!ok())return draw();const m=move(id,p,k,day),x=view(id);toast(x.name+': '+left(x),()=>back([m]))}
 const gain=(x,q)=>r2((num(x.qty)??0)+q);
 const take=(id,n,k)=>{const x=view(id);change(id,{qty:Math.max(0,r2((num(x.qty)??0)-n)),total:tot(x)},k)};
-const stock=(x,n)=>{if(x.mode!=='level'){const z=gain(x,n);return{qty:z,total:z}}n=Math.max(1,Math.round(n));return num(x.qty)===0?{qty:4,spare:spare(x)+n-1}:{qty:num(x.qty),spare:spare(x)+n}};
+const stock=(x,n)=>{if(x.mode!=='level'){const z=gain(x,n);return{...HAVE,qty:z,total:z}}n=Math.max(1,Math.round(n));return num(x.qty)===0?{...HAVE,qty:4,spare:spare(x)+n-1}:{...HAVE,qty:num(x.qty),spare:spare(x)+n}};
 let uid=null,why='eat',pid=null;
 const WHY={eat:'השתמשנו',exp:'נזרק, פג תוקף',bad:'נזרק, סיבה אחרת'};
 function seg(el,o,cur,f){el.replaceChildren(...Object.entries(o).map(([k,t])=>h('button',{type:'button',textContent:t,onclick:()=>{for(const b of el.children)b.setAttribute('aria-pressed',b.textContent===t);f(k)}})));for(const b of el.children)b.setAttribute('aria-pressed',b.textContent===o[cur])}
@@ -155,16 +158,19 @@ $('udf').onsubmit=e=>{e.preventDefault();const n=+$('udn').value;$('ud').close()
 function plus(id){if(!ok())return;const x=view(id);pid=id;$('pdt').textContent=x.name;$('pl').textContent=x.mode==='level'?'כמה אריזות נוספו':'כמה נוספו';$('pn').value=x.mode==='level'?1:num(x.pack)??1;$('pday').max=$('pday').value=today();$('pd').showModal()}
 function added(k){const n=+$('pn').value,d=okDay($('pday').value);$('pd').close();if(n>0&&docs[pid])change(pid,stock(view(pid),n),k,d)}
 $('pf').onsubmit=e=>{e.preventDefault();added('in')};$('pfix').onclick=()=>added('fix');
+// How much "bought" adds. An amount asked for in slices counts packs, as people buy them.
+const bring=x=>x.want>0?x.mode==='measure'&&num(x.pack)?x.want*x.pack:x.want:x.mode==='level'?1:num(x.pack)??1;
+function unwant(id){if(!ok())return;const x=view(id);if(isNew(x))return remove(id);const w=num(x.want);patch(id,{want:null},1);toast(x.name+' ירד מהרשימה',()=>docs[id]&&patch(id,{want:w},1))}
 function row(id){let e=els.get(id);if(e)return e;
  const b=h('b'),s=h('small'),lf=h('span',{className:'left'}),pi=h('i'),pb=h('span',{className:'pb'},pi),nm=h('button',{className:'nm',onclick:()=>edit(id)},b,lf,pb,s);
  const mi=h('button',{className:'use',onclick:()=>use(id)}),pl=h('button',{textContent:'+',onclick:()=>plus(id)});
- const cnt=h('div',{className:'cnt'},mi,pl),got=h('button',{onclick:()=>{const x=view(id);change(id,stock(x,x.mode==='level'?1:num(x.pack)??1),'in')}});
- e={el:h('div',{className:'row'},nm,cnt,got),b,s,lf,pb,pi,mi,pl,cnt,got};els.set(id,e);return e}
+ const cnt=h('div',{className:'cnt'},mi,pl),got=h('button',{onclick:()=>{const x=view(id);change(id,stock(x,bring(x)),'in')}}),off=h('button',{className:'off',textContent:'×',onclick:()=>unwant(id)});
+ e={el:h('div',{className:'row'},nm,cnt,got,off),b,s,lf,pb,pi,mi,pl,cnt,got,off};els.set(id,e);return e}
 const ent=x=>{const L=lotsOf(x).filter(l=>l.d);return L.length?'נכנס '+dm(L[0].d)+(L.length>1?', אחרון '+dm(L[L.length-1].d):''):''};
 function fill(x){const e=row(x.id),L=x.mode==='level',shop=tab==='buy',q=num(x.qty),T=L?4:tot(x);e.b.textContent=x.name||'';
  const t=[L?size(x)?'אריזה של '+x.unit:x.unit:num(x.pack)?(x.mode==='measure'?'באריזה ':'מארז של ')+x.pack:x.mode==='measure'?'':x.unit,ent(x),x.note].filter(Boolean).join(' · ');e.s.textContent=t;e.s.hidden=!t;
- e.el.classList.toggle('low',low(x));e.cnt.style.display=shop?'none':'';e.got.style.display=shop?'':'none';e.lf.textContent=left(x);
- e.pb.style.display=q!==null&&T>1?'':'none';e.pi.style.width=(T?(q??0)/T*100:0)+'%';e.got.textContent=x.mode==='measure'?'נקנתה אריזה':!L&&num(x.pack)?'נקנה מארז':'נקנה';
+ e.el.classList.toggle('low',low(x));e.off.style.display=shop&&(isNew(x)||wanted(x)&&!low(x))?'':'none';e.off.ariaLabel='להוריד מהרשימה: '+x.name;e.cnt.style.display=shop?'none':'';e.got.style.display=shop?'':'none';e.lf.textContent=isNew(x)?x.want>0?'לקנות '+x.want:'מוצר חדש':left(x)+(shop&&wanted(x)?x.want>0?' · לקנות '+x.want:' · ביקשתם לקנות':'');
+ e.pb.style.display=q!==null&&T>1&&!isNew(x)?'':'none';e.pi.style.width=(T?(q??0)/T*100:0)+'%';e.got.textContent=x.want>0?'נקנו '+x.want:x.mode==='measure'?'נקנתה אריזה':!L&&num(x.pack)?'נקנה מארז':'נקנה';
  const w=x.mode==='level'||x.mode==='measure'?'השתמשתי':'סיימתי';e.mi.textContent=w;e.mi.ariaLabel=w+': '+x.name;e.pl.ariaLabel=(L?'להוסיף אריזות: ':'להוסיף: ')+x.name;e.mi.disabled=L?q===0&&!spare(x):!q;return e.el}
 let per='90',ssig='';
 seg($('per'),{30:'30 יום',90:'90 יום',365:'שנה',9999:'הכול'},per,k=>{per=k;drawStats()});
@@ -186,19 +192,30 @@ function drawStats(){const t=today(),G=new Map();for(const e of events()){if(!G.
   tb('הולך הכי הרבה','לפי מספר הימים שבהם השתמשתם במוצר.',['מוצר','בשימוש','כמות'],top,'יופיע כאן אחרי השימוש הראשון שתעדכנו.'),
   tb('כמעט לא זז','נמצא במלאי ולא היה בשימוש שבועיים לפחות.',['מוצר','בלי שימוש','במלאי'],still,'אין מוצרים שעומדים שבועיים בלי שימוש.'),
   tb('מה נזרק','נזרק '+times(trash.length)+', מתוכן בגלל תוקף: '+trash.filter(t=>t.x==='exp').length+'.',['מוצר','כמה ולמה','תאריך'],trash,'לא נרשמה זריקה בתקופה הזו.'))}
-function draw(){const A=all(),q=norm($('q').value),n=A.filter(low).length;
- const T=[['all','הכול'],...Object.entries(PL).filter(([k])=>A.some(x=>x.place===k)),['buy',`לקנות (${n})`],['stats','נתונים']];
+function draw(){const A=all(),q=norm($('q').value),buy=x=>low(x)||wanted(x),n=A.filter(buy).length;
+ const T=[['all','הכול'],...Object.entries(PL).filter(([k])=>A.some(x=>x.place===k&&!isNew(x))),['buy',`לקנות (${n})`],['stats','נתונים']];
  if(!T.some(t=>t[0]===tab))tab='all';
  const ts=JSON.stringify(T);if($('tabs').dataset.s!==ts){const f=document.activeElement?.dataset?.t;$('tabs').dataset.s=ts;$('tabs').replaceChildren(...T.map(([k,t])=>{const b=h('button',{textContent:t,onclick:()=>{tab=k;draw()}});b.dataset.t=k;return b}));if(f)$('tabs').querySelector(`[data-t="${f}"]`)?.focus()}
  for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.t===tab);
- $('stats').hidden=tab!=='stats';if(tab==='stats')drawStats();
- const S=A.filter(x=>tab!=='stats'&&(tab==='all'||(tab==='buy'?low(x):x.place===tab))&&(!q||norm(x.name+' '+(x.note||'')).includes(q))).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||String(a.name).localeCompare(b.name,'he'));
+ $('stats').hidden=tab!=='stats';$('wf').hidden=tab!=='buy'||!ready||ro;if(tab==='stats')drawStats();
+ const S=A.filter(x=>tab!=='stats'&&(tab==='buy'?buy(x):!isNew(x)&&(tab==='all'||x.place===tab))&&(!q||norm(x.name+' '+(x.note||'')).includes(q))).sort((a,b)=>(a.order??1e9)-(b.order??1e9)||String(a.name).localeCompare(b.name,'he'));
  const G=new Map();for(const p of Object.keys(PL))for(const x of S)if((PL[x.place]?x.place:'pantry')===p){const g=x.group||PL[p];G.has(g)||G.set(g,[]);G.get(g).push(x)}
  for(const x of S)fill(x);
  const s=JSON.stringify([...G].map(([g,l])=>[g,l.map(x=>x.id)]));
  if(s!==sig){sig=s;const f=document.activeElement;$('list').replaceChildren(...[...G].map(([g,l])=>h('section',{},h('h2',{textContent:g}),h('div',{className:'rows'},...l.map(x=>row(x.id).el)))));if(f&&f!==document.activeElement&&f.isConnected)f.focus({preventScroll:true})}
- if(ready&&!ro)msg(S.length||tab==='stats'?'':q?'לא נמצא מוצר כזה.':tab==='buy'?'אין כרגע מה לקנות. מוצר יופיע כאן כשהוא נגמר או מגיע לכמות שקבעתם.':'המלאי ריק. הוסיפו מוצר או קנייה שלמה.')}
+ if(ready&&!ro)msg(S.length||tab==='stats'?'':q?'לא נמצא מוצר כזה.':tab==='buy'?'אין כרגע מה לקנות. מוצר יופיע כאן כשהוא נגמר, כשהוא מגיע לכמות שקבעתם, או כשתוסיפו אותו למעלה.':'המלאי ריק. הוסיפו מוצר או קנייה שלמה.')}
 $('q').oninput=draw;
+const same=n=>all().find(x=>norm(x.name)===norm(n));
+function suggest(){const n=norm($('w-name').value),hit=same(n),L=n.length>1&&!hit?all().filter(x=>norm(x.name).includes(n)).slice(0,4):[];
+ $('w-pl').hidden=!n||!!hit;$('w-sug').replaceChildren(...L.map(x=>h('button',{type:'button',textContent:x.name,onclick:()=>need(x.name)})))}
+$('w-name').oninput=suggest;
+async function need(t){const n=t.trim(),v=+$('w-n').value,w=v>0?r2(v):0;if(!n)return $('w-name').focus();if(!ok())return;
+ const x=same(n),place=$('w-place').value;$('w-name').value=$('w-n').value=$('q').value='';$('w-place').value='pantry';suggest();
+ if(x){const o=num(x.want);patch(x.id,{want:w},1);return toast(x.name+(o!==null||low(x)?' כבר ברשימה'+(w?', עודכן ל-'+w:''):' נוסף לרשימת הקניות'),o===w?null:()=>docs[x.id]&&patch(x.id,{want:o},1))}
+ const g=guess(n,place);
+ try{const id=await create({name:n,place,group:'',mode:g==='count'?'count':'level',qty:0,...(g==='count'?{total:0,pack:null}:{spare:0}),unit:'',min:0,note:'',lots:[],want:w,fresh:true});toast(n+' נוסף לרשימת הקניות',()=>docs[id]&&remove(id))}
+ catch(e){if(!$('w-name').value){$('w-name').value=n;$('w-n').value=w||'';suggest()}fail(e)}}
+$('wf').onsubmit=e=>{e.preventDefault();need($('w-name').value)};
 let auto=false;
 function modeUI(){const m=$('f-mode').value,L=m==='level';for(const i of['l-qty','l-total','l-pack','l-min'])$(i).style.display=L?'none':'';$('l-lvl').style.display=$('l-spare').style.display=L?'':'none';
  $('t-unit').textContent=L?'גודל אריזה, למשל 400 גרם (רשות)':m==='measure'?'יחידה: פרוסות, גרם...':'יחידה, למשל בקבוקים (רשות)';if(m==='measure'&&!$('f-unit').value)$('f-unit').value='פרוסות'}
@@ -215,7 +232,7 @@ function edit(id){if(!ok())return;edId=id;const x=id?view(id):{mode:'count',qty:
 $('add').onclick=()=>edit(null);
 $('edf').onsubmit=async e=>{e.preventDefault();const L=$('f-mode').value==='level',n=$('f-name').value.trim(),v=L?$('f-lvl').value:$('f-qty').value;if(!n)return;
  const d={name:n,place:$('f-place').value,group:$('f-group').value.trim(),mode:$('f-mode').value,qty:v===''?null:+v,unit:$('f-unit').value.trim(),min:+$('f-min').value||0,note:$('f-note').value.trim()};if(L)d.spare=Math.max(0,Math.round(+$('f-spare').value||0));else{d.total=d.qty===null?null:Math.max(d.qty,+$('f-total').value||0);d.pack=+$('f-pack').value>1?+$('f-pack').value:null}
- const since=isD($('f-since').value)?okDay($('f-since').value):null;
+ if(amt(d)!==0){d.fresh=false;if(edId&&docs[edId]&&isNew(view(edId)))d.want=null}const since=isD($('f-since').value)?okDay($('f-since').value):null;
  if(edId){if(!docs[edId]){toast('המוצר נמחק בינתיים.');return $('ed').close()}const o=view(edId),a=amt(d);let L=(o.mode||'count')===d.mode?shift(o,d,'fix',today()).p.lots:a>0?[{d:null,n:a}]:[];
   if(L.length&&L[0].d!==since){L[0].d=since;L.sort((a,b)=>(a.d||'').localeCompare(b.d||''))}patch(edId,{...d,lots:L},1);$('ed').close()}
  else try{const day=since||today(),a=amt(d),id=await create({...d,lots:a>0?[{d:day,n:a}]:[]});if(a>0)record(id,[{k:'in',n:a}],day);$('ed').close();toast(n+' נוסף')}catch(x){$('ed').close();fail(x)}};
@@ -230,14 +247,14 @@ function review(L,day){$('bday').max=today();$('bday').value=okDay(day);const A=
   se.value=hit||'new:'+(PL[x.place]?x.place:'pantry');const qi=h('input',{type:'number',min:0,step:'any',value:x.qty,ariaLabel:'כמות '+x.name});
   const mu=h('select',{ariaLabel:'יחידה או מארז: '+x.name}),sum=h('small'),ki=h('select',{ariaLabel:'איך משתמשים: '+x.name}),pk=h('input',{type:'number',min:1,step:'any',placeholder:'כמה פרוסות באריזה? אפשר להשאיר ריק',ariaLabel:'כמה פרוסות באריזה: '+x.name,value:x.pack||''}),p={...x,se,qi,mu,sum,ki,pk};pk.style.gridColumn='1/-1';
   opts(ki,Object.entries(MD));ki.value=x.kg?'level':MD[x.mode]?x.mode:guess(x.name,x.place);
-  const tg=()=>docs[se.value]&&view(se.value),kind=()=>tg()?.mode||ki.value,sy=()=>{const t=tg(),n=(+qi.value||0)*(+mu.value||1),K=kind();pk.style.display=!t&&K==='measure'&&se.value!=='skip'?'':'none';
+  const tg=()=>{const t=docs[se.value]&&view(se.value);return t&&!isNew(t)?t:null},kind=()=>tg()?.mode||ki.value,sy=()=>{const t=tg(),n=(+qi.value||0)*(+mu.value||1),K=kind();pk.style.display=!t&&K==='measure'&&se.value!=='skip'?'':'none';
    sum.textContent=x.kg||se.value==='skip'?'':K==='measure'&&!t?+pk.value?'יתווספו '+r2(n*+pk.value)+' '+mname(x):'בלי מספר, המוצר יסומן לפי הערכה':K==='level'?'יתווספו '+packs(Math.max(1,Math.round(n))):+mu.value>1?'יתווספו '+r2(n)+' '+(t?.unit||x.unit||'יחידות'):''};
   const un=()=>{const t=tg(),k=t?num(t.pack)??x.pack:ki.value==='measure'?null:x.pack,y=k>1&&!x.kg;opts(mu,[[1,'יחידות'],...(y?[[k,(t?.mode==='measure'?'אריזות של ':'מארזים של ')+k]]:[])]);mu.value=y&&!(x.typed&&x.qty>=k)?k:1;mu.style.display=y&&se.value!=='skip'?'':'none';ki.style.display=t||x.kg||se.value==='skip'?'none':'';sy()};
   ki.onchange=un;pk.oninput=sy;
   se.onchange=un;qi.oninput=mu.onchange=sy;un();return p});
  $('pv').replaceChildren(...plan.map(p=>h('div',{className:'pv'},h('b',{},p.name+' ',h('small',{textContent:p.kg?p.kg+' ק"ג':p.unit||''})),p.qi,p.se,p.ki,p.pk,p.mu,p.sum)));step(2);$('bd').scrollTop=0}
 $('bnext').onclick=()=>{const t=$('btxt').value;if(/https?:\/\//i.test(t))return toast('הדף לא יכול לפתוח קישורים. פתחו את הקישור והעלו את ה-PDF או צילום מסך.');
- const L=t.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,100).map(s=>{const m=s.match(/^(.*\S)\s*[\sx×-]\s*(\d+(?:\.\d+)?)$/i);return{name:m?m[1].replace(/[\s:-]+$/,''):s,qty:m?+m[2]:1,typed:1}});
+ const L=t.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,100).map(s=>{const m=s.match(/^(.*\S)\s*[\sx×-]\s*(\d+(?:\.\d+)?)$/i);return{name:m?m[1].replace(/(\s+[x×]|[\s:-])+$/i,''):s,qty:m?+m[2]:1,typed:1}});
  L.length?review(L):toast('הרשימה ריקה.')};
 let sample=null,lim=null,ctl=null;
 const load=u=>new Promise((y,n)=>document.head.append(h('script',{src:u,onload:y,onerror:()=>n({code:'pdf'})})));
@@ -263,14 +280,14 @@ $('rc').onchange=async()=>{const fs=[...$('rc').files];$('rc').value='';if(!fs.l
  $('pick').disabled=$('bnext').disabled=false;$('stop').hidden=true};
 (async()=>{try{sample=await self.claude?.use('sample');$('eat').hidden=!sample;lim=(await sample?.limits())?.images;if(lim){$('rc').accept=[...lim.mediaTypes,'application/pdf'].join();$('scan').hidden=false}}catch{}})();
 const kgNote=p=>'נקנו '+p.kg+' ק"ג';
-const addTo=(x,p,n)=>x.mode==='level'&&p.kg?{qty:4,spare:0,...(!x.note||/^נקנו /.test(x.note)?{note:kgNote(p)}:{})}:stock(x,n);
+const addTo=(x,p,n)=>x.mode==='level'&&p.kg?{...HAVE,qty:4,spare:0,...(!x.note||/^נקנו /.test(x.note)?{note:kgNote(p)}:{})}:stock(x,n);
 function make(p,n,place,K){const d={name:p.name,place,group:p.group||'',unit:p.unit||'',min:0,note:''};
  if(p.kg)return{...d,mode:'level',qty:4,spare:0,unit:'',note:kgNote(p)};
  if(K==='level')return{...d,mode:K,qty:4,spare:Math.max(0,Math.round(n)-1),unit:p.pack?'':d.unit};
  if(K==='measure')return{...d,mode:K,qty:n,total:n,pack:+p.pk.value,unit:mname(p),note:p.pack?'':d.unit};
  return{...d,mode:'count',qty:n,total:n,pack:+p.mu.value>1?+p.mu.value:null}}
 $('bok').onclick=async()=>{if(!ok())return;$('bok').disabled=true;const day=okDay($('bday').value);let c=0;try{const nw=new Map(),get=(id,p,n)=>{if(!p.kg)return move(id,addTo(view(id),p,n),'in',day);patch(id,{...addTo(view(id),p,n),lots:[{d:day,n:1}]},1);record(id,[{k:'in',n:1}],day)};for(const p of plan){if(p.done)continue;const v=p.se.value,q=r2((+p.qi.value||0)*(+p.mu.value||1));if(v==='skip'||!(q>0)){p.done=1;continue}
-  if(v.startsWith('new:')){let K=p.ki.value;if(K==='measure'&&!(+p.pk.value>0))K='level';const n=K==='measure'?r2(q*+p.pk.value):q,k=v+norm(p.name);if(nw.has(k)&&view(nw.get(k)).mode===K)get(nw.get(k),p,n);else{const m=make(p,n,v.slice(4),K),a=amt(m),id=await create({...m,lots:[{d:day,n:a}]});nw.set(k,id);record(id,[{k:'in',n:a}],day)}}
+  const nu=docs[v]&&isNew(view(v));if(nu||v.startsWith('new:')){let K=p.ki.value;if(K==='measure'&&!(+p.pk.value>0))K='level';const n=K==='measure'?r2(q*+p.pk.value):q,k=v+norm(p.name);if(nw.has(k)&&view(nw.get(k)).mode===K)get(nw.get(k),p,n);else{const m=make(p,n,nu?view(v).place:v.slice(4),K),a=amt(m);let id=v;if(nu)patch(v,{...m,...HAVE,name:view(v).name,lots:[{d:day,n:a}]},1);else id=await create({...m,lots:[{d:day,n:a}]});nw.set(k,id);record(id,[{k:'in',n:a}],day)}}
   else if(docs[v])get(v,p,q);else continue;p.done=1;c++}
  $('btxt').value='';$('bd').close();toast(c+' מוצרים נוספו למלאי')}catch(e){$('bd').close();fail(e)}$('bok').disabled=false};
 const mstep=n=>{$('m1').hidden=n!==1;$('m2').hidden=n!==2};
@@ -317,14 +334,14 @@ $('mic').onclick=()=>{if(on){dic.stop().catch(()=>{});return}$('ms').textContent
  dic.onPartial(({text})=>$('mp').textContent=text);dic.onFinal(({text})=>{const t=$('mtxt');t.value=t.value?t.value+(/\s$/.test(t.value)||/^\s/.test(text)?'':' ')+text:text.trimStart();$('mp').textContent=''});
  dic.onState(({state})=>{on=state!=='idle';$('mic').classList.toggle('on',on);$('mic').textContent=state==='starting'?'פותח מיקרופון...':state==='listening'?'מקשיב. לחצו לעצירה':state==='finishing'?'מסיים...':'התחלת הקלטה';if(!on)$('mp').textContent=''})})();
 const hot=self.claude?.hot,F=['f-name','f-place','f-group','f-mode','f-qty','f-lvl','f-unit','f-min','f-note','f-total','f-pack','f-spare','f-since'];
-hot?.snapshot?.(()=>({q:$('q').value,tab,b:$('btxt').value,bo:$('bd').open,m:$('mtxt').value,mo:$('md').open,ed:$('ed').open?{id:edId,v:F.map(i=>$(i).value)}:null}));
+hot?.snapshot?.(()=>({q:$('q').value,tab,wn:$('w-name').value,wq:$('w-n').value,b:$('btxt').value,bo:$('bd').open,m:$('mtxt').value,mo:$('md').open,ed:$('ed').open?{id:edId,v:F.map(i=>$(i).value)}:null}));
 // Links from outside (the iPhone widget): #eat, #receipt, #shopping, #stats and one for each place.
 const WAY={shopping:'buy',stats:'stats',pantry:'pantry',fridge:'fridge',freezer:'freezer',drinks:'drinks',household:'home'};
 function go(){const k=location.hash.slice(1);if(!ready||document.querySelector('dialog[open]'))return;
  if(k==='eat')$('eat').onclick();else if(k==='receipt')$('buy').onclick();else if(Object.hasOwn(WAY,k)){tab=WAY[k];$('q').value='';draw()}else return;
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
 addEventListener('hashchange',go);
-async function start(s){s=s||{};$('q').value=s.q||'';tab=s.tab||'all';$('btxt').value=s.b||'';$('mtxt').value=s.m||'';
+async function start(s){s=s||{};$('q').value=s.q||'';tab=s.tab||'all';$('w-name').value=s.wn||'';$('w-n').value=s.wq||'';$('btxt').value=s.b||'';$('mtxt').value=s.m||'';
  const T=setTimeout(()=>msg(Object.keys(docs).length?'ייתכן שהמלאי לא מעודכן, אין כרגע חיבור לנתונים.':'עדיין לא הצלחנו להגיע לנתונים. ודאו שאתם מחוברים ל-Claude.'),10000);
  let db=null;try{db=await self.claude?.use('db')}catch{}
  if(!db){clearTimeout(T);return msg('המלאי לא זמין כאן. פתחו את הדף כשאתם מחוברים ל-Claude.')}
