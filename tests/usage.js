@@ -1,0 +1,21 @@
+const{chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch();
+const R=[{name:'קרוטונים',mode:'level',qty:4,spare:1,unit:'400 גרם',place:'pantry'},{name:'גבינה צהובה',mode:'measure',qty:12,total:12,pack:12,unit:'פרוסות',place:'fridge'},{name:'מעדן',mode:'count',qty:3,total:3,place:'fridge',unit:''},{name:'פסטה',mode:'count',qty:5,place:'pantry',unit:''},{name:'בורגול',mode:'level',qty:null,place:'pantry',unit:''},{name:'קולה',mode:'count',qty:6,total:6,pack:6,unit:'בקבוקים',place:'drinks'}];
+const p=await b.newPage({viewport:{width:360,height:850}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(R=>{const S=self.S=Object.fromEntries(R.map((r,i)=>['i'+(i+1),r]));let cb,n=0;const em=()=>cb({docs:Object.entries(S).map(([id,d])=>({id,exists:true,data:()=>d})),metadata:{fromCache:false}});
+const doc=(id='n'+n++)=>({id,update:async d=>{S[id]={...S[id],...d};em()},set:async d=>{S[id]=d;em()},delete:async()=>{delete S[id];em()}});
+const sm=()=>0;sm.limits=async()=>({images:{maxCount:5,mediaTypes:['image/png']}});sm.json=async()=>[{name:'קרוטונים',qty:2,use:'part',place:'pantry',match:'i1'},{name:'גבינה צהובה',qty:1,use:'slices',match:'i2'},{name:'עמק פרוס',qty:2,unit:'200 גרם',use:'slices',place:'fridge'},{name:'גאודה',qty:1,unit:'200 גרם',use:'slices',place:'fridge'},{name:'שייק חלבון',qty:4,use:'whole',place:'fridge'},{name:'אורז',qty:3,use:'part',place:'pantry',unit:'1 ק"ג'},{name:'בננות',qty:1,kg:1.2,place:'pantry'},{name:'קולה',qty:1,pack:6,use:'whole',match:'i6'}];
+self.claude={use:async x=>x==='sample'?sm:x==='db'?{collection:c=>c==='log'?{doc:()=>({set:async()=>{},update:async()=>{}}),onSnapshot:f=>setTimeout(()=>f({docs:[],metadata:{fromCache:false}}),50)}:({doc,onSnapshot:f=>{cb=f;setTimeout(em,50)}})}:{can:async()=>true}}},R);
+await p.goto(require('url').pathToFileURL(require('path').join(__dirname,'../index.html')).href);await p.waitForTimeout(600);
+const q=n=>p.evaluate(n=>JSON.stringify(Object.values(S).filter(x=>x.name===n).map(({qty,total,spare,pack,unit,mode,note})=>({mode,qty,total,spare,pack,unit,note}))),n),R1=n=>p.locator('.row',{has:p.locator('b',{hasText:new RegExp('^'+n+'$')})}),W=()=>p.waitForTimeout(550);
+await p.screenshot({path:__dirname+'/out/w0.png'});
+await R1('קרוטונים').locator('.use').click();await p.screenshot({path:__dirname+'/out/w1.png'});await p.locator('#udb button').nth(2).click();await W();console.log('half+1',await q('קרוטונים'),await R1('קרוטונים').innerText());
+await R1('קרוטונים').locator('.use').click();await p.locator('#udb button').nth(4).click();await W();console.log('4,0',await q('קרוטונים'));
+await R1('גבינה צהובה').locator('.use').click();await p.screenshot({path:__dirname+'/out/w2.png'});await p.locator('#udb button').nth(2).click();await W();console.log('9/12',await q('גבינה צהובה'));
+await R1('מעדן').locator('.use').click();await p.locator('#udb button').first().click();await W();console.log('2/3',await q('מעדן'));await p.click('#toast button');await p.waitForTimeout(100);console.log('3',await q('מעדן'));
+await p.click('#buy');await p.setInputFiles('#rc',{name:'a.png',mimeType:'image/png',buffer:Buffer.from('x')});await p.waitForSelector('#b2:not([hidden])');await p.getByLabel('כמה פרוסות באריזה: עמק פרוס').fill('10');await p.evaluate(()=>document.querySelector('#bd').scrollTop=330);await p.screenshot({path:__dirname+'/out/w3.png'});await p.click('#bok');await p.waitForTimeout(300);
+for(const n of['קרוטונים','גבינה צהובה','עמק פרוס','גאודה','שייק חלבון','אורז','בננות','קולה'])console.log(n,await q(n));
+await p.click('#toast button',{force:true}).catch(()=>{});
+await R1('פסטה').locator('.nm').click();await p.selectOption('#f-mode','level');await p.screenshot({path:__dirname+'/out/w4.png'});await p.click('#edf .main');await W();console.log('4+4',await q('פסטה'));
+await p.click('#add');await p.fill('#f-name','פסטרמה');await p.press('#f-name','Tab');console.log('measure',await p.inputValue('#f-mode'),await p.inputValue('#f-unit'));await p.fill('#f-qty','8');await p.click('#edf .main');await W();console.log(await q('פסטרמה'));
+console.log('overflow',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));await p.evaluate(()=>scrollTo(0,250));await p.screenshot({path:__dirname+'/out/w5.png'});
+await b.close()})()

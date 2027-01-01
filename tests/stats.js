@@ -1,0 +1,22 @@
+const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();const ago=n=>{const d=new Date(Date.now()-n*864e5);return d.toISOString().slice(0,10)};
+const R=[{name:'מעדן',mode:'count',qty:6,total:6,unit:'',place:'fridge',lots:[{d:ago(10),n:2},{d:ago(2),n:4}]},{name:'קרוטונים',mode:'level',qty:4,spare:1,unit:'400 גרם',place:'pantry',lots:[{d:ago(20),n:1},{d:ago(5),n:1}]},{name:'פסטה',mode:'level',qty:4,spare:4,unit:'',place:'pantry',lots:[{d:null,n:2},{d:ago(30),n:3}]},{name:'ביצים',mode:'count',qty:36,total:36,pack:18,unit:'ביצים',place:'fridge'},{name:'בורגול',mode:'level',qty:null,unit:'',place:'pantry'}];
+const p=await b.newPage({viewport:{width:360,height:850}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(([R,LG])=>{self.DB={items:Object.fromEntries(R.map((r,i)=>['i'+(i+1),r])),log:{'2020-seed':LG}};const cbs={};let n=0;const mk=c=>{const S=DB[c],em=()=>cbs[c]?.({docs:Object.entries(S).map(([id,d])=>({id,exists:true,data:()=>d})),metadata:{fromCache:false}});
+const doc=(id='n'+n++)=>({id,update:async d=>{if(!S[id])throw{code:'invalid_argument'};S[id]={...S[id],...d,...(d.ev?{ev:{...S[id].ev,...d.ev}}:{})};em()},set:async d=>{S[id]=d;em()},delete:async()=>{delete S[id];em()}});return{doc,onSnapshot:f=>{cbs[c]=f;setTimeout(em,50)}}};
+const sm=()=>0;sm.limits=async()=>({images:{maxCount:5,mediaTypes:['image/png']}});sm.json=async t=>/receipt/.test(t)?{date:self.RD,items:[{name:'מעדן',qty:4,use:'whole',match:'i1'},{name:'חלב',qty:1,use:'part',place:'fridge'},{name:'בננות',qty:1,kg:1,place:'pantry'}]}:{items:[{said:'2 מעדנים',id:'i1',amount:2,fraction:1,left:null,why:'eat',day:self.RD},{said:'ביצה',id:'i4',amount:1,fraction:.05,left:null,why:'exp'}]};
+self.claude={use:async x=>x==='sample'?sm:x==='db'?{collection:mk}:x==='user'?{can:async()=>true}:null}},[R,{ev:{a:{i:'i1',nm:'מעדן',d:ago(10),k:'in',n:2},b:{i:'i1',nm:'מעדן',d:ago(2),k:'in',n:4}}}]);
+await p.addInitScript(d=>{self.RD=d},ago(1));
+await p.goto(require('url').pathToFileURL(require('path').join(__dirname,'../index.html')).href);await p.waitForTimeout(600);await p.screenshot({path:__dirname+'/out/y0.png'});
+const it=i=>p.evaluate(i=>JSON.stringify((({qty,spare,total,lots})=>({qty,spare,total,lots}))(DB.items[i])),i),lg=()=>p.evaluate(()=>Object.entries(DB.log).filter(([k])=>k!='2020-seed').flatMap(([k,v])=>Object.values(v.ev)).map(e=>e&&[e.nm,e.k,e.n,e.w,e.in,e.d,e.p].filter(x=>x!==undefined).join(' ')));
+const row=n=>p.locator('.row',{has:p.locator('b',{hasText:new RegExp('^'+n+'$')})}),W=()=>p.waitForTimeout(200);
+await row('מעדן').locator('.use').click();await p.screenshot({path:__dirname+'/out/y1.png'});await p.locator('#udb button').nth(1).click();await W();console.log(await it('i1'),await lg());
+await p.click('#toast button');await W();console.log('undo',await it('i1'),await lg());
+await row('מעדן').locator('.use').click();await p.locator('#udb button').nth(1).click();await W();
+await row('קרוטונים').locator('.use').click();await p.click('#uw button:nth-child(2)');await p.locator('#udb button').nth(4).click();await W();console.log('crout',await it('i2'));
+await row('בורגול').locator('.use').click();await p.locator('#udb button').nth(2).click();await W();console.log('bulgur',await it('i5'));
+await row('פסטה').getByText('+',{exact:true}).click();await p.screenshot({path:__dirname+'/out/y2.png'});await p.fill('#pn','2');await p.click('#pf .main');await W();console.log('pasta',await it('i3'));
+await p.click('#buy');await p.setInputFiles('#rc',{name:'a.png',mimeType:'image/png',buffer:Buffer.from('x')});await p.waitForSelector('#b2:not([hidden])');console.log('date',await p.inputValue('#bday')===ago(1));await p.click('#bok');await W();console.log('pudding',await it('i1'),'milk',await it('n0'),'ban',await it('n1'));
+await p.click('#eat');await p.fill('#mtxt','x');await p.click('#mgo');await p.waitForSelector('#m2:not([hidden])');console.log(await p.locator('.ev b').allTextContents());await p.click('#mok');await W();console.log(await it('i1'),await it('i4'));
+await row('פסטה').locator('.nm').click();console.log('since',await p.inputValue('#f-since'));await p.fill('#f-since',ago(40));await p.click('#edf .main');await W();console.log(await it('i3'));
+console.log((await lg()).join('\n'));await p.click('[data-t=stats]');await W();await p.screenshot({path:__dirname+'/out/y3.png',fullPage:true});console.log((await p.innerText('#sb')));console.log('overflow',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));
+await b.close()})()
