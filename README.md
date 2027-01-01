@@ -3,6 +3,7 @@
 A shared home inventory for food and household supplies, in Hebrew (right to left).
 
 - `index.html` - the whole app: one page with its CSS and JavaScript.
+- `widget/` - an iPhone Home Screen widget for the Claude app that opens the page at `#eat`, `#receipt`, `#shopping`, `#stats` or a place such as `#fridge`. Put your own page's address in `PAGE` in `widget.js`.
 - `tests/` - Playwright scripts that run the page against fake data and print the results.
 
 ## Running
@@ -23,6 +24,7 @@ With Playwright and its Chromium installed:
 node tests/usage.js
 node tests/meal.js
 node tests/stats.js
+node tests/links.js
 ```
 
 They print values to compare by eye; a line starting with `ERR` is an error in the page. `usage.js` prints one known `ERR` about `dic.onPartial`, caused by its fake data.

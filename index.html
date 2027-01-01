@@ -318,6 +318,12 @@ $('mic').onclick=()=>{if(on){dic.stop().catch(()=>{});return}$('ms').textContent
  dic.onState(({state})=>{on=state!=='idle';$('mic').classList.toggle('on',on);$('mic').textContent=state==='starting'?'פותח מיקרופון...':state==='listening'?'מקשיב. לחצו לעצירה':state==='finishing'?'מסיים...':'התחלת הקלטה';if(!on)$('mp').textContent=''})})();
 const hot=self.claude?.hot,F=['f-name','f-place','f-group','f-mode','f-qty','f-lvl','f-unit','f-min','f-note','f-total','f-pack','f-spare','f-since'];
 hot?.snapshot?.(()=>({q:$('q').value,tab,b:$('btxt').value,bo:$('bd').open,m:$('mtxt').value,mo:$('md').open,ed:$('ed').open?{id:edId,v:F.map(i=>$(i).value)}:null}));
+// Links from outside (the iPhone widget): #eat, #receipt, #shopping, #stats and one for each place.
+const WAY={shopping:'buy',stats:'stats',pantry:'pantry',fridge:'fridge',freezer:'freezer',drinks:'drinks',household:'home'};
+function go(){const k=location.hash.slice(1);if(!ready||document.querySelector('dialog[open]'))return;
+ if(k==='eat')$('eat').onclick();else if(k==='receipt')$('buy').onclick();else if(Object.hasOwn(WAY,k)){tab=WAY[k];$('q').value='';draw()}else return;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+addEventListener('hashchange',go);
 async function start(s){s=s||{};$('q').value=s.q||'';tab=s.tab||'all';$('btxt').value=s.b||'';$('mtxt').value=s.m||'';
  const T=setTimeout(()=>msg(Object.keys(docs).length?'ייתכן שהמלאי לא מעודכן, אין כרגע חיבור לנתונים.':'עדיין לא הצלחנו להגיע לנתונים. ודאו שאתם מחוברים ל-Claude.'),10000);
  let db=null;try{db=await self.claude?.use('db')}catch{}
@@ -325,7 +331,7 @@ async function start(s){s=s||{};$('q').value=s.q||'';tab=s.tab||'all';$('btxt').
  col=db.collection('items');
  col.onSnapshot(sn=>{const seen=new Set();for(const d of sn.docs){seen.add(d.id);docs[d.id]=d.data()}for(const id in docs)if(!seen.has(id)){delete docs[id];delete pend[id];els.delete(id)}
   const first=!ready&&!sn.metadata.fromCache;if(first){ready=true;clearTimeout(T)}draw();
-  if(first&&s.ed&&(!s.ed.id||docs[s.ed.id])){edit(s.ed.id);F.forEach((i,k)=>$(i).value=s.ed.v[k]??'');was=$('f-mode').value;auto=false;modeUI()}else if(first&&s.mo){mstep(1);$('md').showModal()}else if(first&&s.bo){step(1);$('bd').showModal()}},
+  if(first&&s.ed&&(!s.ed.id||docs[s.ed.id])){edit(s.ed.id);F.forEach((i,k)=>$(i).value=s.ed.v[k]??'');was=$('f-mode').value;auto=false;modeUI()}else if(first&&s.mo){mstep(1);$('md').showModal()}else if(first&&s.bo){step(1);$('bd').showModal()}else if(first&&!s.tab)go()},
   e=>{clearTimeout(T);ready=false;msg('החיבור לנתונים נותק. רעננו את הדף כדי להמשיך לעדכן.')});
  lcol=db.collection('log');lcol.onSnapshot(sn=>{for(const d of sn.docs)logs[d.id]=d.data();if(!sn.metadata.fromCache){logOK=true;pump()}if(tab==='stats')drawStats()},()=>{logOK=false});
  try{const u=await self.claude.use('user');if(u&&await u.can('data.write')===false){ro=true;msg('אפשר לצפות במלאי, אבל אין לך הרשאת עדכון. בקשו מבעל הדף להזמין אתכם כ-Editor.')}}catch{}}

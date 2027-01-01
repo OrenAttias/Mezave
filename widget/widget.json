@@ -1,0 +1,3 @@
+{"name": "המלאי של הבית", "prompt": "וידג'ט שיאפשר כניסה מהירה לממשק המלאי של הבית, בלי עדכון אוטומטי של נתונים",
+"look": {"level": 3, "style": "Fridge compartments", "idea": "One tap into each part of the inventory", "hero": "The large drawer: what I ate", "verdict": "What I ate", "archetype": "tiles", "palette": "deep purple, one pink drawer", "type": "rounded, 28 bold and 15 semibold"},
+"hosts": [], "location": false, "settings": [], "connector": null, "updates": []}
